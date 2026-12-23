@@ -6,9 +6,14 @@ on:
       - main
       - develop
 
+permissions:
+  contents: read
+
 jobs:
   commit-and-branch-check:
-    name: Lint
+    # Ce nom est le contexte exigé par les rulesets protect-main et protect-develop.
+    # Les deux doivent rester strictement identiques (casse comprise).
+    name: lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -17,28 +22,45 @@ jobs:
           fetch-depth: 0
 
       - name: Check branch name
+        env:
+          # Passés par variables d'environnement et non interpolés dans le script :
+          # un nom de branche peut contenir des métacaractères shell.
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          BRANCH="${{ github.head_ref }}"
-          echo "Branch: $BRANCH"
-          # Autorisé : feat/*, fix/*, docs/*, chore/*, hotfix/*
-          if ! echo "$BRANCH" | grep -qE '^(feat|fix|docs|chore|hotfix|refactor|test)/[a-z0-9-]+$'; then
-            echo "❌ Nom de branche invalide : '$BRANCH'"
-            echo "Format attendu : feat/<nom-kebab-case>"
+          echo "Branch: $HEAD_REF -> $BASE_REF"
+
+          # PR de release develop -> main : la branche source n'a pas à suivre <type>/<nom>.
+          if [ "$HEAD_REF" = "develop" ] && [ "$BASE_REF" = "main" ]; then
+            echo "✅ PR de release (develop → main)"
+            exit 0
+          fi
+
+          # Autorisé : feat/*, fix/*, docs/*, chore/*, hotfix/*, refactor/*, test/*
+          if ! echo "$HEAD_REF" | grep -qE '^(feat|fix|docs|chore|hotfix|refactor|test)/[a-z0-9-]+$'; then
+            echo "❌ Nom de branche invalide : '$HEAD_REF'"
+            echo "Format attendu : <type>/<nom-kebab-case>"
             echo "Exemples valides : feat/ollama, fix/loki-config, docs/readme"
             exit 1
           fi
           echo "✅ Nom de branche valide"
 
       - name: Check commit messages
+        env:
+          BASE_REF: ${{ github.base_ref }}
         run: |
-          # Récupère tous les commits de la PR
-          COMMITS=$(git log origin/${{ github.base_ref }}..HEAD --format="%s")
+          # --no-merges : sur un événement pull_request, HEAD est un commit de merge
+          # synthétique ("Merge <sha> into <sha>") qui n'est pas un Conventional Commit.
+          COMMITS=$(git log "origin/${BASE_REF}..HEAD" --no-merges --format="%s")
           echo "Commits à vérifier :"
           echo "$COMMITS"
           echo "---"
 
           FAILED=0
           while IFS= read -r msg; do
+            if [ -z "$msg" ]; then
+              continue
+            fi
             # Conventional commits : type(scope): description
             if ! echo "$msg" | grep -qE '^(feat|fix|docs|chore|refactor|test|ci|perf|hotfix)(\([a-z0-9-]+\))?: .{1,100}$'; then
               echo "❌ Commit invalide : '$msg'"

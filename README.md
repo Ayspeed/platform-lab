@@ -1,93 +1,118 @@
-# Platform-Lab
+# platform-lab
 
+Plateforme interne (IDP) de laboratoire sur **K3s / WSL2**, déployée en **GitOps** avec ArgoCD :
+sécurité, observabilité et IA locale, le tout décrit dans ce dépôt.
 
+![GitOps](https://img.shields.io/badge/GitOps-ArgoCD-orange) ![Kubernetes](https://img.shields.io/badge/Kubernetes-K3s-blue) ![Security](https://img.shields.io/badge/Security-Kyverno%20%7C%20Falco%20%7C%20Trivy-green)
 
-## Getting started
+## Composants
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+| Domaine | Composant | Namespace | Chart (version fixée) |
+|---------|-----------|-----------|------------------------|
+| Réseau | Calico (CNI) | `calico-system` | non géré par ArgoCD (installé au bootstrap, `apps/calico` reste vide) |
+| GitOps | ArgoCD (App of Apps) | `argocd` | `argo-cd 10.20.0` |
+| PKI | cert-manager (`selfsigned-issuer` → `platform-lab-ca-issuer`) | `cert-manager` | `v1.17.4` |
+| Secrets | Sealed Secrets (+ `grafana-admin` scellé) | `kube-system` | `2.22.0` |
+| Admission | Kyverno + 3 politiques ([`policies/`](policies)) | `kyverno` | `3.9.2` |
+| Runtime | Falco (driver `modern_ebpf`) | `falco` | `4.22.0` |
+| Métriques | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.5.0` |
+| Logs | Loki (SingleBinary) | `monitoring` | `6.55.0` |
+| Vulnérabilités | Trivy Operator | `trivy-system` | `0.38.1` |
+| IA | Ollama (modèle `mistral`) | `ai` | `1.96.0` |
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+Les versions de charts sont **pinnées à la version exacte déployée** : en GitOps, une
+version flottante (`"*"`, `4.*`…) provoque des mises à jour silencieuses au sync suivant.
+Une montée de version est un changement de code : PR + review + sync volontaire.
 
-## Add your files
+## Fonctionnement GitOps
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+Pattern **App of Apps** : [`cluster/argocd/app-of-apps.yaml`](cluster/argocd/app-of-apps.yaml) surveille
+`cluster/argocd/apps/`, où chaque composant a son `Application`. Les valeurs Helm sont dans
+[`apps/<composant>/values.yaml`](apps) et les politiques Kyverno dans [`policies/`](policies).
+ArgoCD suit la branche **`develop`** avec synchronisation automatique, `prune` et `selfHeal`.
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/bc-devops/platform-lab.git
-git branch -M main
-git push -uf origin main
+cluster/argocd/   app-of-apps + une Application par composant
+apps/             values Helm (et manifests annexes, ex. ClusterIssuers cert-manager)
+policies/         ClusterPolicies Kyverno
+secrets/          SealedSecrets (chiffrés, versionnables), déployés par l'Application secrets
+docs/adr/         décisions d'architecture
 ```
 
-## Integrate with your tools
+## Démarrage
 
-* [Set up project integrations](https://gitlab.com/bc-devops/platform-lab/-/settings/integrations)
+1. K3s sur WSL2 (Ubuntu 22.04), Calico à la place de Flannel.
+2. Installer ArgoCD une première fois à la main : il se gère ensuite lui-même via l'`Application` `argocd`.
+3. Déclarer la racine GitOps :
+   ```bash
+   kubectl apply -n argocd -f cluster/argocd/app-of-apps.yaml
+   ```
+4. Le dépôt est public : ArgoCD n'a besoin d'aucun credential pour le lire.
 
-## Collaborate with your team
+Les interfaces sont exposées sur `argocd.platform.lab` et `grafana.platform.lab` (Ingress) ;
+ces noms sont à résoudre localement (fichier `hosts`).
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Secrets
 
-## Test and Deploy
+Le dépôt est public : **aucun secret en clair**, tout passe par Sealed Secrets
+(`secrets/`, déployé par l'Application [`secrets`](cluster/argocd/apps/secrets.yaml)).
+Portée *strict* par défaut : un secret scellé ne peut être déchiffré que pour le même
+couple nom/namespace, et uniquement par ce cluster.
 
-Use the built-in continuous integration in GitLab.
+Sceller un nouveau secret :
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+# Le controller doit être joignable (récupère son certificat) :
+kubeseal --fetch-cert > sealing-cert.pem
 
-***
+echo -n 'valeur' | kubeseal --raw --from-file=/dev/stdin --cert sealing-cert.pem \
+  --namespace <ns> --name <secret-name>
 
-# Editing this README
+# Ou sceller un Secret complet :
+kubectl create secret generic <nom> --from-literal=<clé>=<valeur> -n <ns> --dry-run=client -o yaml \
+  | kubeseal --cert sealing-cert.pem --format yaml > secrets/<nom>.yaml
+```
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+Exemple concret : les identifiants admin Grafana ([`secrets/grafana-admin.yaml`](secrets/grafana-admin.yaml)),
+consommés par le chart via `grafana.admin.existingSecret`. Pour récupérer le mot de passe :
 
-## Suggestions for a good README
+```bash
+kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+## Politiques Kyverno
 
-## Name
-Choose a self-explaining name for your project.
+| Politique | Sévérité | Mode |
+|-----------|----------|------|
+| `disallow-latest-tag` | medium | Audit |
+| `disallow-privileged-containers` | high | Audit |
+| `require-resource-limits` | medium | Audit (namespaces plateforme exclus) |
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+> **À savoir** : les trois politiques sont en mode **Audit** (constat, pas blocage) et
+> `require-resource-limits` exclut les namespaces de la plateforme (`argocd`, `monitoring`,
+> `kyverno`…). Elles ne contraignent donc aujourd'hui que les namespaces applicatifs
+> futurs. Le passage en `Enforce` est une décision à prendre avec un collecteur d'alertes
+> en amont (voir feuille de route), sinon les violations ne sont visibles qu'en allant les
+> chercher dans les PolicyReports.
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+## Workflow Git
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+- `develop` : intégration, suivie par ArgoCD. `main` : releases taguées (`v0.1.0` → `v0.3.0`).
+- Branches : `<type>/<nom-en-kebab-case>` avec `feat`, `fix`, `docs`, `chore`, `hotfix`, `refactor`, `test`.
+- Commits : [Conventional Commits](https://www.conventionalcommits.org/), par exemple `feat(monitoring): add loki datasource`.
+- `main` et `develop` sont protégées par ruleset : pull request obligatoire et check `lint` (nom de branche + format des commits) ; historique linéaire sur `main`.
+- Une release est une PR `develop` → `main`.
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+## Limites connues
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Choisies et documentées dans [`docs/adr/`](docs/adr/README.md) :
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+- Loki en mode SingleBinary sans caches (mémoire limitée) : [ADR 0002](docs/adr/0002-loki-single-binary-sans-cache.md).
+- Kyverno affiche un `OutOfSync` en amont, ignoré côté ArgoCD : [ADR 0003](docs/adr/0003-kyverno-ignore-differences-crd.md).
+- `node-exporter` désactivé, incompatible avec WSL2 : [ADR 0004](docs/adr/0004-node-exporter-desactive-wsl2.md).
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+## Feuille de route
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- [ ] Collecteur de logs (Loki est déployé mais ne reçoit encore rien).
+- [ ] Open WebUI devant Ollama.
+- [ ] k8sgpt branché sur Ollama pour analyser les erreurs du cluster.

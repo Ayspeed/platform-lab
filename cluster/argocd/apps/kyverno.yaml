@@ -10,11 +10,11 @@ spec:
   sources:
     - repoURL: https://kyverno.github.io/kyverno
       chart: kyverno
-      targetRevision: "3.*"
+      targetRevision: "3.9.2"
       helm:
         valueFiles:
           - $values/apps/kyverno/values.yaml
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:
