@@ -14,7 +14,7 @@ sécurité, observabilité et IA locale, le tout décrit dans ce dépôt.
 | PKI | cert-manager (`selfsigned-issuer` → `platform-lab-ca-issuer`) | `cert-manager` | `v1.17.4` |
 | Secrets | Sealed Secrets (+ `grafana-admin` scellé) | `kube-system` | `2.22.0` |
 | Admission | Kyverno + 3 politiques ([`policies/`](policies)) | `kyverno` | `3.9.2` |
-| Runtime | Falco (driver `modern_ebpf`) | `falco` | `4.22.0` |
+| Runtime | Falco (driver `modern_ebpf`) — hiberné par défaut | `falco` | `4.22.0` |
 | Métriques | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.5.0` |
 | Logs | Loki (SingleBinary) | `monitoring` | `6.55.0` |
 | Vulnérabilités | Trivy Operator | `trivy-system` | `0.38.1` |
@@ -41,26 +41,45 @@ docs/adr/         décisions d'architecture
 
 ## Démarrage
 
+Le lab ne démarre **pas** tout seul au boot de WSL : les services `k3s` sont en
+démarrage manuel (`sudo systemctl disable k3s`) et [`scripts/lab.sh`](scripts/lab.sh)
+est le point d'entrée quotidien :
+
+```bash
+scripts/lab.sh start    # k3s up + attente du node Ready + vue d'ensemble
+scripts/lab.sh status    # nodes / pods / Applications ArgoCD
+scripts/lab.sh stop     # arrêt propre (l'état du cluster persiste)
+```
+
+Mise en place initiale :
+
 1. K3s sur WSL2 (Ubuntu 22.04), Calico à la place de Flannel.
-2. Installer ArgoCD une première fois à la main : il se gère ensuite lui-même via l'`Application` `argocd`.
-3. Déclarer la racine GitOps :
+2. `.wslconfig` (côté Windows) : cap mémoire 6 Gi + `autoMemoryReclaim=gradual`
+   (la RAM inutilisée du lab revient à Windows en continu).
+3. Installer ArgoCD une première fois à la main : il se gère ensuite lui-même via l'`Application` `argocd`.
+4. Déclarer la racine GitOps :
    ```bash
    kubectl apply -n argocd -f cluster/argocd/app-of-apps.yaml
    ```
-4. Le dépôt est public : ArgoCD n'a besoin d'aucun credential pour le lire.
+5. Le dépôt est public : ArgoCD n'a besoin d'aucun credential pour le lire.
 
 Les interfaces sont exposées sur `argocd.platform.lab` et `grafana.platform.lab` (Ingress) ;
 ces noms sont à résoudre localement (fichier `hosts`).
 
 ## Composants à la demande
 
-Le lab tourne sur un seul nœud WSL2 (~7,6 Gi de RAM partagée avec l'hôte Windows) :
+Le lab tourne sur un seul nœud WSL2 (6 Gi de RAM après cap `.wslconfig`, 16 Gi sur l'hôte) :
 les composants gourmands sont hibernés et ne se réveillent que par PR.
 
 | Composant | État par défaut | Réveil |
 |-----------|-----------------|--------|
 | Ollama | `replicaCount: 0` — 0 pod, ~0 RAM, modèle conservé dans le PVC (pas de re-téléchargement) | [`apps/ai/values.yaml`](apps/ai/values.yaml) : `replicaCount: 1`, puis PR |
+| Falco | Application rangée dans [`cluster/argocd/apps-disabled/`](cluster/argocd/apps-disabled) (hors du champ de l'app-of-apps → DaemonSet supprimé, driver eBPF déchargé, ~500 m CPU à vide économisés) | `git mv cluster/argocd/apps-disabled/falco.yaml cluster/argocd/apps/`, puis PR |
 | ApplicationSet controller (ArgoCD) | `replicas: 0` — aucun ApplicationSet utilisé (pattern App of Apps) | inutile en l'état |
+
+Le dossier `cluster/argocd/apps-disabled/` n'est pas surveillé par l'app-of-apps :
+c'est le mode « hors tension » GitOps-native d'un composant sans état. Pour un
+composant avec volume (Ollama), on préfère `replicaCount: 0` qui préserve les données.
 
 Optimisations structurelles déjà en place : scan jobs Trivy bornés (`trivy.resources`,
 concurrence 2), dex désactivé (pas de SSO), controller ArgoCD limité à 1 Gi. Les limits
