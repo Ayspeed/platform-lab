@@ -10,11 +10,11 @@ spec:
   sources:
     - repoURL: https://otwld.github.io/ollama-helm
       chart: ollama
-      targetRevision: "1.*"
+      targetRevision: "1.96.0"
       helm:
         valueFiles:
           - $values/apps/ai/values.yaml
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:

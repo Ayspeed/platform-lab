@@ -10,11 +10,11 @@ spec:
   sources:
     - repoURL: https://aquasecurity.github.io/helm-charts
       chart: trivy-operator
-      targetRevision: "0.*"
+      targetRevision: "0.38.1"
       helm:
         valueFiles:
           - $values/apps/trivy/values.yaml
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:

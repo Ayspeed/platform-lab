@@ -7,18 +7,14 @@ metadata:
     - resources-finalizer.argocd.argoproj.io
 spec:
   project: default
-  source:
-    repoURL: https://argoproj.github.io/argo-helm
-    chart: argo-cd
-    targetRevision: "*"
-    helm:
-      valueFiles:
-        - $values/apps/argocd/values.yaml
   sources:
     - repoURL: https://argoproj.github.io/argo-helm
       chart: argo-cd
-      targetRevision: "*"
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+      targetRevision: "10.20.0"
+      helm:
+        valueFiles:
+          - $values/apps/argocd/values.yaml
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:
