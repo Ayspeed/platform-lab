@@ -14,6 +14,21 @@ configs:
   params:
     server.insecure: false
 
+# SSO non utilisé : dex désactivé (un pod de moins).
+# Le controller ApplicationSet est inutile ici (pattern App of Apps, pas d'ApplicationSet)
+# et le chart 10.20 n'a pas de gate `enabled` : on le scale à 0.
+dex:
+  enabled: false
+
+controller:
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
+
 repoServer:
   resources:
     limits:
@@ -24,10 +39,7 @@ repoServer:
       memory: 256Mi
 
 applicationSet:
-  resources:
-    limits:
-      cpu: 200m
-      memory: 256Mi
+  replicas: 0
 
 notifications:
   enabled: false
