@@ -1,30 +1,31 @@
-# 0003 — Kyverno : ignorer le diff des CRDs dans ArgoCD
+# 0003 — Kyverno: ignore CRD diffs in ArgoCD
 
-- **Statut** : accepted
-- **Date** : 2026-07-13
+- **Status**: accepted
+- **Date**: 2026-07-13
 
-## Contexte
+## Context
 
-Après chaque déploiement, le job `kyverno-migrate-resources` modifie les CRDs de Kyverno.
-ArgoCD y voit une dérive permanente et affiche l'application `kyverno` en `OutOfSync`, alors qu'elle est saine.
-Problème connu en amont : [kyverno/kyverno#9282](https://github.com/kyverno/kyverno/issues/9282).
-Par ailleurs, les annotations des CRDs dépassent la limite de 262144 octets du client-side apply.
+After every deployment, the `kyverno-migrate-resources` job modifies Kyverno's CRDs.
+ArgoCD sees a permanent drift there and reports the `kyverno` application as `OutOfSync`,
+even though it is healthy.
+Known upstream issue: [kyverno/kyverno#9282](https://github.com/kyverno/kyverno/issues/9282).
+Also, CRD annotations exceed the 262144-byte limit of client-side apply.
 
-## Décision
+## Decision
 
-Dans `cluster/argocd/apps/kyverno.yaml` :
+In `cluster/argocd/apps/kyverno.yaml`:
 
-- `ignoreDifferences` sur `/spec` de toutes les `CustomResourceDefinition` (`apiextensions.k8s.io`) ;
-- `ServerSideApply=true` dans les `syncOptions`.
+- `ignoreDifferences` on `/spec` of every `CustomResourceDefinition` (`apiextensions.k8s.io`);
+- `ServerSideApply=true` in `syncOptions`.
 
-`ServerSideApply=true` est aussi activé pour l'application `trivy` (CRDs volumineuses).
+`ServerSideApply=true` is also enabled for the `trivy` application (large CRDs).
 
-## Alternatives écartées
+## Rejected alternatives
 
-- **Supprimer le job de migration** : il fait partie du chart, ce serait un fork de fait.
-- **Laisser l'application en OutOfSync** : un état rouge permanent masque les vraies dérives.
+- **Remove the migration job**: it is part of the chart; removing it would be a de facto fork.
+- **Leave the application `OutOfSync`**: a permanent red state hides real drift.
 
-## Conséquences
+## Consequences
 
-- Un changement réel de `/spec` d'une CRD n'est plus détecté par ArgoCD : les montées de version de Kyverno doivent être vérifiées à la main.
-- Si le correctif est livré en amont, retirer `ignoreDifferences` et passer cette ADR en `superseded`.
+- An actual change to a CRD `/spec` is no longer detected by ArgoCD: Kyverno upgrades must be checked manually.
+- If the fix lands upstream, remove `ignoreDifferences` and mark this ADR as `superseded`.
