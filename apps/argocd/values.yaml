@@ -30,13 +30,17 @@ controller:
       memory: 1Gi
 
 repoServer:
+  # 512Mi requests : le repo-server rend les charts les plus lourds
+  # (kube-prometheus-stack, argo-cd) et subissait les evictions kubelet
+  # faute de requests (il tournait auparavant sans resources du tout —
+  # les values n'etaient jamais deployees depuis le GitLab fige).
   resources:
-    limits:
-      cpu: 500m
-      memory: 512Mi
     requests:
       cpu: 100m
-      memory: 256Mi
+      memory: 512Mi
+    limits:
+      cpu: 1000m
+      memory: 1Gi
 
 applicationSet:
   replicas: 0
