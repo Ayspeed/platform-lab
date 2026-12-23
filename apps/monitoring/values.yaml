@@ -34,6 +34,7 @@ alertmanager:
         cpu: 100m
         memory: 128Mi
 
+# Désactivé : incompatible avec le montage de / sous WSL2 (voir docs/adr/0004-node-exporter-desactive-wsl2.md)
 nodeExporter:
   enabled: false
 
