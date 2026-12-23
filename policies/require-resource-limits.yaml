@@ -27,7 +27,7 @@ spec:
               - trivy-system
               - ai
       validate:
-        message: "Les resource limits CPU et memory sont requises."
+        message: "CPU and memory resource limits are required."
         pattern:
           spec:
             containers:

@@ -1,8 +1,8 @@
 grafana:
   enabled: true
-  # Identifiants admin scellés : secrets/grafana-admin.yaml, déployé par l'Application `secrets`
-  # (voir README, section Secrets). Le mot de passe n'existe ni ici ni dans Git en clair.
-  # Récupérer le mot de passe :
+  # Sealed admin credentials: secrets/grafana-admin.yaml, deployed by the `secrets` Application
+  # (see README, Secrets section). The password exists neither here nor in Git in plaintext.
+  # Retrieve the password:
   #   kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
   admin:
     existingSecret: grafana-admin
@@ -41,7 +41,7 @@ alertmanager:
         cpu: 100m
         memory: 128Mi
 
-# Désactivé : incompatible avec le montage de / sous WSL2 (voir docs/adr/0004-node-exporter-desactive-wsl2.md)
+# Disabled: incompatible with the / mount under WSL2 (see docs/adr/0004-node-exporter-disabled-wsl2.md)
 nodeExporter:
   enabled: false
 

@@ -14,9 +14,9 @@ configs:
   params:
     server.insecure: false
 
-# SSO non utilisé : dex désactivé (un pod de moins).
-# Le controller ApplicationSet est inutile ici (pattern App of Apps, pas d'ApplicationSet)
-# et le chart 10.20 n'a pas de gate `enabled` : on le scale à 0.
+# SSO unused: dex disabled (one less pod).
+# The ApplicationSet controller is useless here (App of Apps pattern, no ApplicationSet)
+# and chart 10.20 has no `enabled` gate: we scale it to 0.
 dex:
   enabled: false
 
@@ -30,10 +30,10 @@ controller:
       memory: 1Gi
 
 repoServer:
-  # 512Mi requests : le repo-server rend les charts les plus lourds
-  # (kube-prometheus-stack, argo-cd) et subissait les evictions kubelet
-  # faute de requests (il tournait auparavant sans resources du tout —
-  # les values n'etaient jamais deployees depuis le GitLab fige).
+  # 512Mi requests: the repo-server renders the heaviest charts
+  # (kube-prometheus-stack, argo-cd) and suffered kubelet evictions
+  # without requests (it used to run with no resources at all —
+  # these values had never been deployed since the frozen GitLab repo).
   resources:
     requests:
       cpu: 100m

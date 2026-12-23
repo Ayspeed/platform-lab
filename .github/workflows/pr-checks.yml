@@ -11,8 +11,8 @@ permissions:
 
 jobs:
   commit-and-branch-check:
-    # Ce nom est le contexte exigé par les rulesets protect-main et protect-develop.
-    # Les deux doivent rester strictement identiques (casse comprise).
+    # This name is the context required by the protect-main and protect-develop rulesets.
+    # Both must stay strictly identical (case included).
     name: lint
     runs-on: ubuntu-latest
     steps:
@@ -23,36 +23,36 @@ jobs:
 
       - name: Check branch name
         env:
-          # Passés par variables d'environnement et non interpolés dans le script :
-          # un nom de branche peut contenir des métacaractères shell.
+          # Passed through environment variables, not interpolated into the script:
+          # a branch name may contain shell metacharacters.
           HEAD_REF: ${{ github.head_ref }}
           BASE_REF: ${{ github.base_ref }}
         run: |
           echo "Branch: $HEAD_REF -> $BASE_REF"
 
-          # PR de release develop -> main : la branche source n'a pas à suivre <type>/<nom>.
+          # Release PR develop -> main: the source branch does not need to follow <type>/<name>.
           if [ "$HEAD_REF" = "develop" ] && [ "$BASE_REF" = "main" ]; then
-            echo "✅ PR de release (develop → main)"
+            echo "✅ Release PR (develop → main)"
             exit 0
           fi
 
-          # Autorisé : feat/*, fix/*, docs/*, chore/*, hotfix/*, refactor/*, test/*
+          # Allowed: feat/*, fix/*, docs/*, chore/*, hotfix/*, refactor/*, test/*
           if ! echo "$HEAD_REF" | grep -qE '^(feat|fix|docs|chore|hotfix|refactor|test)/[a-z0-9-]+$'; then
-            echo "❌ Nom de branche invalide : '$HEAD_REF'"
-            echo "Format attendu : <type>/<nom-kebab-case>"
-            echo "Exemples valides : feat/ollama, fix/loki-config, docs/readme"
+            echo "❌ Invalid branch name: '$HEAD_REF'"
+            echo "Expected format: <type>/<kebab-case-name>"
+            echo "Valid examples: feat/ollama, fix/loki-config, docs/readme"
             exit 1
           fi
-          echo "✅ Nom de branche valide"
+          echo "✅ Valid branch name"
 
       - name: Check commit messages
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
-          # --no-merges : sur un événement pull_request, HEAD est un commit de merge
-          # synthétique ("Merge <sha> into <sha>") qui n'est pas un Conventional Commit.
+          # --no-merges: on a pull_request event, HEAD is a synthetic merge commit
+          # ("Merge <sha> into <sha>") that is not a Conventional Commit.
           COMMITS=$(git log "origin/${BASE_REF}..HEAD" --no-merges --format="%s")
-          echo "Commits à vérifier :"
+          echo "Commits to check:"
           echo "$COMMITS"
           echo "---"
 
@@ -61,11 +61,11 @@ jobs:
             if [ -z "$msg" ]; then
               continue
             fi
-            # Conventional commits : type(scope): description
+            # Conventional commits: type(scope): description
             if ! echo "$msg" | grep -qE '^(feat|fix|docs|chore|refactor|test|ci|perf|hotfix)(\([a-z0-9-]+\))?: .{1,100}$'; then
-              echo "❌ Commit invalide : '$msg'"
-              echo "   Format attendu : feat(scope): description"
-              echo "   Types valides  : feat, fix, docs, chore, refactor, test, ci, perf, hotfix"
+              echo "❌ Invalid commit: '$msg'"
+              echo "   Expected format: feat(scope): description"
+              echo "   Valid types: feat, fix, docs, chore, refactor, test, ci, perf, hotfix"
               FAILED=1
             else
               echo "✅ $msg"

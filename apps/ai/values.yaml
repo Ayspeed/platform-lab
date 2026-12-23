@@ -1,6 +1,6 @@
-# Hiberné par défaut : consommateur n°1 du cluster (limits 6Gi, modèle mistral en PV).
-# Réactiver : passer replicaCount à 1 (PR), ArgoCD resynchronise et le pod redémarre
-# avec le modèle déjà présent dans le PVC (pas de re-téléchargement).
+# Hibernated by default: number one cluster consumer (6Gi limit, mistral model in a PVC).
+# To wake up: set replicaCount to 1 (PR); ArgoCD resyncs and the pod restarts
+# with the model already stored in the PVC (no re-download).
 replicaCount: 0
 
 ollama:
