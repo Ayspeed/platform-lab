@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# lab.sh — gestion du cluster platform-lab sur WSL2.
+# lab.sh — manage the platform-lab cluster on WSL2.
 #
-# Les services k3s sont en demarrage manuel (systemctl disable) : ce script
-# est le point d'entree unique pour lancer / arreter la plateforme.
+# k3s services are set to manual start (systemctl disable): this script is the
+# single entry point to start / stop the platform.
 #
-# Usage :
-#   lab.sh start    # demarre k3s, attend le node Ready et affiche l'etat
-#   lab.sh stop     # arrete proprement k3s (l'etat sqlite/etcd persiste)
-#   lab.sh status   # nodes + pods + applications ArgoCD
-#   lab.sh apps     # etat des Applications ArgoCD uniquement
+# Usage:
+#   lab.sh start    # start k3s, wait for node Ready and print an overview
+#   lab.sh stop     # clean stop (sqlite/etcd state persists)
+#   lab.sh status   # nodes + pods + ArgoCD Applications
+#   lab.sh apps     # ArgoCD Applications only
 set -euo pipefail
 
 KUBECONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 export KUBECONFIG
 
 wait_ready() {
-  echo -n "Attente du node Ready "
+  echo -n "Waiting for node Ready "
   for _ in $(seq 1 60); do
     if kubectl get nodes 2>/dev/null | grep -q "Ready"; then
       echo " OK"
@@ -24,13 +24,13 @@ wait_ready() {
     echo -n "."
     sleep 5
   done
-  echo " TIMEOUT (5 min) — verifier : journalctl -u k3s -e" >&2
+  echo " TIMEOUT (5 min) — check: journalctl -u k3s -e" >&2
   return 1
 }
 
 cmd_status() {
-  kubectl get nodes 2>/dev/null || { echo "k3s arrete."; exit 0; }
-  echo "--- pods (non Running) ---"
+  kubectl get nodes 2>/dev/null || { echo "k3s is stopped."; exit 0; }
+  echo "--- pods (not Running) ---"
   kubectl get pods -A 2>/dev/null | awk 'NR==1 || $3 !~ /^([0-9]+)\/\1$/' | head -15
   echo "--- applications ---"
   kubectl get applications.argoproj.io -n argocd \
@@ -41,12 +41,12 @@ case "${1:-}" in
   start)
     sudo systemctl start k3s
     wait_ready
-    echo "Cluster pret. GitOps : ArgoCD resynchronise develop automatiquement."
+    echo "Cluster ready. GitOps: ArgoCD resyncs develop automatically."
     cmd_status
     ;;
   stop)
     sudo systemctl stop k3s
-    echo "k3s arrete. L'etat du cluster est conserve (redemarrage rapide)."
+    echo "k3s stopped. Cluster state is preserved (fast restart)."
     ;;
   status)  cmd_status ;;
   apps)
@@ -54,11 +54,11 @@ case "${1:-}" in
       -o custom-columns='NAME:.metadata.name,SYNC:.status.sync.status,HEALTH:.status.health.status'
     ;;
   *)
-    echo "Usage : lab.sh {start|stop|status|apps}"
-    echo "  start : demarre k3s (systemctl start) et attend le node Ready"
-    echo "  stop  : arrete k3s (l'etat persiste)"
-    echo "  status: vue d'ensemble (nodes, pods, apps ArgoCD)"
-    echo "  apps  : Applications ArgoCD uniquement"
+    echo "Usage: lab.sh {start|stop|status|apps}"
+    echo "  start : start k3s (systemctl start) and wait for node Ready"
+    echo "  stop  : stop k3s (state persists)"
+    echo "  status: overview (nodes, pods, ArgoCD apps)"
+    echo "  apps  : ArgoCD Applications only"
     exit 1
     ;;
 esac

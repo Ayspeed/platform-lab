@@ -2,9 +2,9 @@ name: Auto Release
 
 on:
   schedule:
-    # Tous les lundis à 9h00
+    # Every Monday at 9:00
     - cron: '0 9 * * 1'
-  workflow_dispatch:  # déclenchement manuel possible
+  workflow_dispatch:  # manual trigger allowed
 
 jobs:
   release:
@@ -23,7 +23,7 @@ jobs:
           git fetch origin
           AHEAD=$(git rev-list origin/main..origin/develop --count)
           echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
-          echo "develop est $AHEAD commits devant main"
+          echo "develop is $AHEAD commits ahead of main"
 
       - name: Create PR develop → main
         if: steps.check.outputs.ahead != '0'
@@ -34,11 +34,11 @@ jobs:
           branch: develop
           title: "chore(release): merge develop → main"
           body: |
-            ## Auto-release hebdomadaire
+            ## Weekly auto-release
 
-            Cette PR est générée automatiquement chaque lundi.
+            This PR is generated automatically every Monday.
 
-            Elle merge `develop` dans `main` si des changements sont présents.
+            It merges `develop` into `main` when there are changes.
 
-            **Vérifie et merge manuellement si tout est bon.**
+            **Review and merge manually if everything looks good.**
           labels: release

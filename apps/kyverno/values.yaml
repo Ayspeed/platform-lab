@@ -7,12 +7,11 @@ admissionController:
     limits:
       cpu: 500m
       memory: 512Mi
-  # Probes elargies : le demarrage de kyverno fait de nombreux appels API
-  # (certificats, leases, informers sur toutes les ressources). Sur un noeud
-  # WSL2 charge, l'API repond lentement et les probes par defaut (15s/2x30s)
-  # tuaient le pod avant qu'il n'ait fini de demarrer -> crashloop ->
-  # webhook fail-closed -> tout le cluster bloque. Voir ADR 0003 pour le
-  # contexte kyverno/ArgoCD.
+  # Widened probes: kyverno startup makes many API calls (certificates, leases,
+  # informers on all resources). On a loaded WSL2 node the API answers slowly and
+  # the default probes (15s/2x30s) killed the pod before it finished starting ->
+  # crashloop -> fail-closed webhook -> whole cluster blocked. See ADR 0003 for
+  # kyverno/ArgoCD context.
   livenessProbe:
     httpGet:
       path: /health/liveness
