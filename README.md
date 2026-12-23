@@ -7,18 +7,22 @@ sécurité, observabilité et IA locale, le tout décrit dans ce dépôt.
 
 ## Composants
 
-| Domaine | Composant | Namespace | Chart (version suivie) |
+| Domaine | Composant | Namespace | Chart (version fixée) |
 |---------|-----------|-----------|------------------------|
-| Réseau | Calico (CNI) | `calico-system` | non géré par ArgoCD (`apps/calico` est vide) |
-| GitOps | ArgoCD (App of Apps) | `argocd` | `argo-cd` |
-| PKI | cert-manager (`selfsigned-issuer` → `platform-lab-ca-issuer`) | `cert-manager` | `v1.17.*` |
-| Secrets | Sealed Secrets | `kube-system` | `2.*` |
-| Admission | Kyverno + 3 politiques ([`policies/`](policies)) | `kyverno` | `3.*` |
-| Runtime | Falco (driver `modern_ebpf`) | `falco` | `4.*` |
-| Métriques | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.*` |
-| Logs | Loki (SingleBinary) | `monitoring` | `6.*` |
-| Vulnérabilités | Trivy Operator | `trivy-system` | `0.*` |
-| IA | Ollama (modèle `mistral`) | `ai` | `1.*` |
+| Réseau | Calico (CNI) | `calico-system` | non géré par ArgoCD (installé au bootstrap, `apps/calico` reste vide) |
+| GitOps | ArgoCD (App of Apps) | `argocd` | `argo-cd 10.20.0` |
+| PKI | cert-manager (`selfsigned-issuer` → `platform-lab-ca-issuer`) | `cert-manager` | `v1.17.4` |
+| Secrets | Sealed Secrets (+ `grafana-admin` scellé) | `kube-system` | `2.22.0` |
+| Admission | Kyverno + 3 politiques ([`policies/`](policies)) | `kyverno` | `3.9.2` |
+| Runtime | Falco (driver `modern_ebpf`) | `falco` | `4.22.0` |
+| Métriques | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.5.0` |
+| Logs | Loki (SingleBinary) | `monitoring` | `6.55.0` |
+| Vulnérabilités | Trivy Operator | `trivy-system` | `0.38.1` |
+| IA | Ollama (modèle `mistral`) | `ai` | `1.96.0` |
+
+Les versions de charts sont **pinnées à la version exacte déployée** : en GitOps, une
+version flottante (`"*"`, `4.*`…) provoque des mises à jour silencieuses au sync suivant.
+Une montée de version est un changement de code : PR + review + sync volontaire.
 
 ## Fonctionnement GitOps
 
@@ -31,7 +35,7 @@ ArgoCD suit la branche **`develop`** avec synchronisation automatique, `prune` e
 cluster/argocd/   app-of-apps + une Application par composant
 apps/             values Helm (et manifests annexes, ex. ClusterIssuers cert-manager)
 policies/         ClusterPolicies Kyverno
-secrets/          SealedSecrets (chiffrés, versionnables)
+secrets/          SealedSecrets (chiffrés, versionnables), déployés par l'Application secrets
 docs/adr/         décisions d'architecture
 ```
 
@@ -48,13 +52,48 @@ docs/adr/         décisions d'architecture
 Les interfaces sont exposées sur `argocd.platform.lab` et `grafana.platform.lab` (Ingress) ;
 ces noms sont à résoudre localement (fichier `hosts`).
 
+## Secrets
+
+Le dépôt est public : **aucun secret en clair**, tout passe par Sealed Secrets
+(`secrets/`, déployé par l'Application [`secrets`](cluster/argocd/apps/secrets.yaml)).
+Portée *strict* par défaut : un secret scellé ne peut être déchiffré que pour le même
+couple nom/namespace, et uniquement par ce cluster.
+
+Sceller un nouveau secret :
+
+```bash
+# Le controller doit être joignable (récupère son certificat) :
+kubeseal --fetch-cert > sealing-cert.pem
+
+echo -n 'valeur' | kubeseal --raw --from-file=/dev/stdin --cert sealing-cert.pem \
+  --namespace <ns> --name <secret-name>
+
+# Ou sceller un Secret complet :
+kubectl create secret generic <nom> --from-literal=<clé>=<valeur> -n <ns> --dry-run=client -o yaml \
+  | kubeseal --cert sealing-cert.pem --format yaml > secrets/<nom>.yaml
+```
+
+Exemple concret : les identifiants admin Grafana ([`secrets/grafana-admin.yaml`](secrets/grafana-admin.yaml)),
+consommés par le chart via `grafana.admin.existingSecret`. Pour récupérer le mot de passe :
+
+```bash
+kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+```
+
 ## Politiques Kyverno
 
 | Politique | Sévérité | Mode |
 |-----------|----------|------|
 | `disallow-latest-tag` | medium | Audit |
 | `disallow-privileged-containers` | high | Audit |
-| `require-resource-limits` | medium | Audit (namespaces système exclus) |
+| `require-resource-limits` | medium | Audit (namespaces plateforme exclus) |
+
+> **À savoir** : les trois politiques sont en mode **Audit** (constat, pas blocage) et
+> `require-resource-limits` exclut les namespaces de la plateforme (`argocd`, `monitoring`,
+> `kyverno`…). Elles ne contraignent donc aujourd'hui que les namespaces applicatifs
+> futurs. Le passage en `Enforce` est une décision à prendre avec un collecteur d'alertes
+> en amont (voir feuille de route), sinon les violations ne sont visibles qu'en allant les
+> chercher dans les PolicyReports.
 
 ## Workflow Git
 
