@@ -18,7 +18,7 @@ sécurité, observabilité et IA locale, le tout décrit dans ce dépôt.
 | Métriques | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.5.0` |
 | Logs | Loki (SingleBinary) | `monitoring` | `6.55.0` |
 | Vulnérabilités | Trivy Operator | `trivy-system` | `0.38.1` |
-| IA | Ollama (modèle `mistral`) | `ai` | `1.96.0` |
+| IA | Ollama (modèle `mistral`) — hiberné par défaut | `ai` | `1.96.0` |
 
 Les versions de charts sont **pinnées à la version exacte déployée** : en GitOps, une
 version flottante (`"*"`, `4.*`…) provoque des mises à jour silencieuses au sync suivant.
@@ -51,6 +51,21 @@ docs/adr/         décisions d'architecture
 
 Les interfaces sont exposées sur `argocd.platform.lab` et `grafana.platform.lab` (Ingress) ;
 ces noms sont à résoudre localement (fichier `hosts`).
+
+## Composants à la demande
+
+Le lab tourne sur un seul nœud WSL2 (~7,6 Gi de RAM partagée avec l'hôte Windows) :
+les composants gourmands sont hibernés et ne se réveillent que par PR.
+
+| Composant | État par défaut | Réveil |
+|-----------|-----------------|--------|
+| Ollama | `replicaCount: 0` — 0 pod, ~0 RAM, modèle conservé dans le PVC (pas de re-téléchargement) | [`apps/ai/values.yaml`](apps/ai/values.yaml) : `replicaCount: 1`, puis PR |
+| ApplicationSet controller (ArgoCD) | `replicas: 0` — aucun ApplicationSet utilisé (pattern App of Apps) | inutile en l'état |
+
+Optimisations structurelles déjà en place : scan jobs Trivy bornés (`trivy.resources`,
+concurrence 2), dex désactivé (pas de SSO), controller ArgoCD limité à 1 Gi. Les limits
+du cluster restaient sur-allouées (~133 % de la RAM du nœud) : tout ne peut pas burster
+en même temps, c'est un choix assumé pour un lab mono-nœud.
 
 ## Secrets
 
@@ -114,5 +129,5 @@ Choisies et documentées dans [`docs/adr/`](docs/adr/README.md) :
 ## Feuille de route
 
 - [ ] Collecteur de logs (Loki est déployé mais ne reçoit encore rien).
-- [ ] Open WebUI devant Ollama.
-- [ ] k8sgpt branché sur Ollama pour analyser les erreurs du cluster.
+- [ ] Open WebUI devant Ollama (nécessite Ollama réveillé).
+- [ ] k8sgpt branché sur Ollama pour analyser les erreurs du cluster (nécessite Ollama réveillé).
