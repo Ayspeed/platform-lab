@@ -1,4 +1,9 @@
-installCRDs: true
+# installCRDs est déprécié depuis cert-manager v1.15 (remplacé par crds.enabled).
+crds:
+  enabled: true
+  # keep: les CRDs survivent à une éventuelle suppression de la release
+  # (comportement équivalent à l'ancien installCRDs: true).
+  keep: true
 
 replicaCount: 1
 
