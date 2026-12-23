@@ -14,7 +14,7 @@ spec:
       helm:
         valueFiles:
           - $values/apps/trivy/values.yaml
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:
