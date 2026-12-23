@@ -1,6 +1,13 @@
 grafana:
   enabled: true
-  adminPassword: platform-lab
+  # Identifiants admin scellés : secrets/grafana-admin.yaml, déployé par l'Application `secrets`
+  # (voir README, section Secrets). Le mot de passe n'existe ni ici ni dans Git en clair.
+  # Récupérer le mot de passe :
+  #   kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   ingress:
     enabled: true
     hosts:
