@@ -7,11 +7,10 @@ admissionController:
     limits:
       cpu: 500m
       memory: 512Mi
-  # Widened probes: kyverno startup makes many API calls (certificates, leases,
-  # informers on all resources). On a loaded WSL2 node the API answers slowly and
-  # the default probes (15s/2x30s) killed the pod before it finished starting ->
-  # crashloop -> fail-closed webhook -> whole cluster blocked. See ADR 0003 for
-  # kyverno/ArgoCD context.
+  # Widened liveness/readiness probes for the admission controller.
+  # The chart probes (15s / 2x30s / 5s timeout) are tight on this single-node lab:
+  # startup talks to a slow API under load. Adjust from observed Kubernetes events
+  # and pod logs, not from assumptions.
   livenessProbe:
     httpGet:
       path: /health/liveness
@@ -33,14 +32,18 @@ admissionController:
     failureThreshold: 10
     successThreshold: 1
 
+features:
+  # Keep webhook failurePolicy on Fail. Do not manually patch webhook
+  # configurations to Ignore: that hides a dead admission controller.
+  forceFailurePolicyIgnore:
+    enabled: false
+
+# Disabled: only validation policies are used, so the background controller
+# (mutateExisting/generate background processing) is unnecessary. Chart 3.9.2
+# also exposes no probe fields for it, which left manual live patches as the
+# only source of widened probes. Disabling removes the drift and one pod.
 backgroundController:
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      cpu: 200m
-      memory: 256Mi
+  enabled: false
 
 cleanupController:
   resources:
