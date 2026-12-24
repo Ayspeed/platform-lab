@@ -1,0 +1,9 @@
+# Gitleaks false positives on long base64 ciphertext lines inside SealedSecrets.
+# The validate workflow also asserts every file in secrets/ is a SealedSecret.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+  [rules.allowlist]
+  regexes = ['''[A-Za-z0-9+/]{200,}={0,2}''']
