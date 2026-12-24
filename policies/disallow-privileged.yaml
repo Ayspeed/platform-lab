@@ -20,3 +20,9 @@ spec:
             containers:
             - =(securityContext):
                 =(privileged): false
+            =(initContainers):
+            - =(securityContext):
+                =(privileged): false
+            =(ephemeralContainers):
+            - =(securityContext):
+                =(privileged): false
