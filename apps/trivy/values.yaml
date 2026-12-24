@@ -12,12 +12,15 @@ trivy:
 
 operator:
   scanJobTimeout: 5m
-  # One scan at a time on a single memory-constrained node.
+  # At most two concurrent scans on a single memory-constrained node.
   scanJobsConcurrentLimit: 2
-  resources:
-    requests:
-      cpu: 100m
-      memory: 128Mi
-    limits:
-      cpu: 500m
-      memory: 512Mi
+
+# Operator deployment resources (root `resources` in chart 0.38.1).
+# `operator.resources` was ignored by the chart.
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
