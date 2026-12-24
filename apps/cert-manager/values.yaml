@@ -1,4 +1,9 @@
-installCRDs: true
+# installCRDs is deprecated since cert-manager v1.15 (replaced by crds.enabled).
+crds:
+  enabled: true
+  # keep: CRDs survive a possible release deletion
+  # (equivalent to the former installCRDs: true).
+  keep: true
 
 replicaCount: 1
 

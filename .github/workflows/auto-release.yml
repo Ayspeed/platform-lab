@@ -1,0 +1,44 @@
+name: Auto Release
+
+on:
+  schedule:
+    # Every Monday at 9:00
+    - cron: '0 9 * * 1'
+  workflow_dispatch:  # manual trigger allowed
+
+jobs:
+  release:
+    name: Merge develop → main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Check if develop is ahead of main
+        id: check
+        run: |
+          git fetch origin
+          AHEAD=$(git rev-list origin/main..origin/develop --count)
+          echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
+          echo "develop is $AHEAD commits ahead of main"
+
+      - name: Create PR develop → main
+        if: steps.check.outputs.ahead != '0'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          base: main
+          branch: develop
+          title: "chore(release): merge develop → main"
+          body: |
+            ## Weekly auto-release
+
+            This PR is generated automatically every Monday.
+
+            It merges `develop` into `main` when there are changes.
+
+            **Review and merge manually if everything looks good.**
+          labels: release

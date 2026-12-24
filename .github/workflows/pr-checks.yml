@@ -1,0 +1,77 @@
+name: PR Checks
+
+on:
+  pull_request:
+    branches:
+      - main
+      - develop
+
+permissions:
+  contents: read
+
+jobs:
+  commit-and-branch-check:
+    # This name is the context required by the protect-main and protect-develop rulesets.
+    # Both must stay strictly identical (case included).
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check branch name
+        env:
+          # Passed through environment variables, not interpolated into the script:
+          # a branch name may contain shell metacharacters.
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          echo "Branch: $HEAD_REF -> $BASE_REF"
+
+          # Release PR develop -> main: the source branch does not need to follow <type>/<name>.
+          if [ "$HEAD_REF" = "develop" ] && [ "$BASE_REF" = "main" ]; then
+            echo "✅ Release PR (develop → main)"
+            exit 0
+          fi
+
+          # Allowed: feat/*, fix/*, docs/*, chore/*, hotfix/*, refactor/*, test/*
+          if ! echo "$HEAD_REF" | grep -qE '^(feat|fix|docs|chore|hotfix|refactor|test)/[a-z0-9-]+$'; then
+            echo "❌ Invalid branch name: '$HEAD_REF'"
+            echo "Expected format: <type>/<kebab-case-name>"
+            echo "Valid examples: feat/ollama, fix/loki-config, docs/readme"
+            exit 1
+          fi
+          echo "✅ Valid branch name"
+
+      - name: Check commit messages
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          # --no-merges: on a pull_request event, HEAD is a synthetic merge commit
+          # ("Merge <sha> into <sha>") that is not a Conventional Commit.
+          COMMITS=$(git log "origin/${BASE_REF}..HEAD" --no-merges --format="%s")
+          echo "Commits to check:"
+          echo "$COMMITS"
+          echo "---"
+
+          FAILED=0
+          while IFS= read -r msg; do
+            if [ -z "$msg" ]; then
+              continue
+            fi
+            # Conventional commits: type(scope): description
+            if ! echo "$msg" | grep -qE '^(feat|fix|docs|chore|refactor|test|ci|perf|hotfix)(\([a-z0-9-]+\))?: .{1,100}$'; then
+              echo "❌ Invalid commit: '$msg'"
+              echo "   Expected format: feat(scope): description"
+              echo "   Valid types: feat, fix, docs, chore, refactor, test, ci, perf, hotfix"
+              FAILED=1
+            else
+              echo "✅ $msg"
+            fi
+          done <<< "$COMMITS"
+
+          if [ "$FAILED" -eq 1 ]; then
+            exit 1
+          fi

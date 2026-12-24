@@ -14,7 +14,7 @@ spec:
         - resources:
             kinds: ["Pod"]
       validate:
-        message: "Une image avec un tag explicite est requise — pas de 'latest'."
+        message: "A container image with an explicit tag is required — no 'latest'."
         pattern:
           spec:
             containers:
@@ -25,7 +25,7 @@ spec:
         - resources:
             kinds: ["Pod"]
       validate:
-        message: "Le tag 'latest' est interdit."
+        message: "The 'latest' tag is not allowed."
         pattern:
           spec:
             containers:

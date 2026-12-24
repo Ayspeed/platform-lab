@@ -1,6 +1,13 @@
 grafana:
   enabled: true
-  adminPassword: platform-lab
+  # Sealed admin credentials: secrets/grafana-admin.yaml, deployed by the `secrets` Application
+  # (see README, Secrets section). The password exists neither here nor in Git in plaintext.
+  # Retrieve the password:
+  #   kubectl get secret -n monitoring grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
   ingress:
     enabled: true
     hosts:
@@ -34,6 +41,7 @@ alertmanager:
         cpu: 100m
         memory: 128Mi
 
+# Disabled: incompatible with the / mount under WSL2 (see docs/adr/0004-node-exporter-disabled-wsl2.md)
 nodeExporter:
   enabled: false
 

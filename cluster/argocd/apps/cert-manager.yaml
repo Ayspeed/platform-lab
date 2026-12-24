@@ -10,11 +10,11 @@ spec:
   sources:
     - repoURL: https://charts.jetstack.io
       chart: cert-manager
-      targetRevision: "v1.17.*"
+      targetRevision: "v1.17.4"
       helm:
         valueFiles:
           - $values/apps/cert-manager/values.yaml
-    - repoURL: git@gitlab.com:bc-devops/platform-lab.git
+    - repoURL: https://github.com/Ayspeed/platform-lab.git
       targetRevision: develop
       ref: values
   destination:

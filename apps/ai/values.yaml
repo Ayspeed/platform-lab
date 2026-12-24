@@ -1,0 +1,25 @@
+# Hibernated by default: number one cluster consumer (6Gi limit, mistral model in a PVC).
+# To wake up: set replicaCount to 1 (PR); ArgoCD resyncs and the pod restarts
+# with the model already stored in the PVC (no re-download).
+replicaCount: 0
+
+ollama:
+  models:
+    pull:
+      - mistral
+
+resources:
+  requests:
+    cpu: 200m
+    memory: 2Gi
+  limits:
+    cpu: 2000m
+    memory: 6Gi
+
+persistentVolume:
+  enabled: true
+  size: 20Gi
+
+service:
+  type: ClusterIP
+  port: 11434

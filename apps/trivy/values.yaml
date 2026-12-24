@@ -1,8 +1,19 @@
 trivy:
   ignoreUnfixed: true
+  # Scan container resources (scan-vulnerabilityreport jobs):
+  # without limits, a scan could consume the whole node (jobs in Error under WSL2).
+  resources:
+    requests:
+      cpu: 100m
+      memory: 100Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
 
 operator:
   scanJobTimeout: 5m
+  # One scan at a time on a single memory-constrained node.
+  scanJobsConcurrentLimit: 2
   resources:
     requests:
       cpu: 100m
