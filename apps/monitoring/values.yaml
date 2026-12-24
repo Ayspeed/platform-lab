@@ -8,10 +8,6 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
-  ingress:
-    enabled: true
-    hosts:
-      - grafana.platform.lab
   resources:
     requests:
       cpu: 100m
