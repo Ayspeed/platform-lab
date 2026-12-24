@@ -4,11 +4,6 @@ global:
 server:
   service:
     type: ClusterIP
-  ingress:
-    enabled: true
-    ingressClassName: traefik
-    hostname: argocd.platform.lab
-    tls: true
 
 configs:
   params:
@@ -30,10 +25,10 @@ controller:
       memory: 1Gi
 
 repoServer:
-  # 512Mi requests: the repo-server renders the heaviest charts
-  # (kube-prometheus-stack, argo-cd) and suffered kubelet evictions
-  # without requests (it used to run with no resources at all —
-  # these values had never been deployed since the frozen GitLab repo).
+  # Bounded after the repo-server was found running with no resources at all:
+  # these values had never been deployed while ArgoCD tracked the frozen GitLab
+  # repository. If restarts happen, inspect events/logs before attributing them
+  # to memory pressure.
   resources:
     requests:
       cpu: 100m
