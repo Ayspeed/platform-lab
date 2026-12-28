@@ -5,9 +5,8 @@ metadata:
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
-  annotations:
-    # Applied after wave 0 (cert-manager) so the CRDs and webhook are ready.
-    argocd.argoproj.io/sync-wave: "1"
+  # No sync-wave: see policies.yaml. SkipDryRunOnMissingResource handles the
+  # CRD dependency on cert-manager without blocking the app-of-apps sync.
 spec:
   project: default
   source:

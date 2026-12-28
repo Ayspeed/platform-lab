@@ -46,13 +46,8 @@ backgroundController:
   enabled: false
 
 cleanupController:
-  resources:
-    requests:
-      cpu: 50m
-      memory: 64Mi
-    limits:
-      cpu: 200m
-      memory: 256Mi
+  # Disabled: no cleanup policies are used; saves one controller pod on the 6 Gi node.
+  enabled: false
 
 reportsController:
   resources:

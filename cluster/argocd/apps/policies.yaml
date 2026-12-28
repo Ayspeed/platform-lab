@@ -5,9 +5,10 @@ metadata:
   namespace: argocd
   finalizers:
     - resources-finalizer.argocd.argoproj.io
-  annotations:
-    # Applied after wave 0 (Kyverno) so the ClusterPolicy CRD exists.
-    argocd.argoproj.io/sync-wave: "1"
+  # No sync-wave: sync waves are global to the app-of-apps sync and a wave-1
+  # Application waits for every wave-0 Application to be Healthy (which can hang
+  # the whole sync). Ordering against Kyverno CRDs is handled by
+  # SkipDryRunOnMissingResource below.
 spec:
   project: default
   source:
