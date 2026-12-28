@@ -1,3 +1,8 @@
+# Loki is parked in cluster/argocd/apps-disabled/ until a log collector is
+# deployed: nothing sends logs to it yet. These values apply when its
+# Application is moved back to cluster/argocd/apps/.
+# Note: chart 6.55.0 always renders one single-binary replica with filesystem
+# storage; hibernation is done by disabling the Application instead.
 loki:
   auth_enabled: false
   commonConfig:
@@ -41,13 +46,15 @@ chunksCache:
 resultsCache:
   enabled: false
 
+# Chart 6.55.0 only reads these switches at the root, not under monitoring.
+lokiCanary:
+  enabled: false
+
 monitoring:
   selfMonitoring:
     enabled: false
     grafanaAgent:
       installOperator: false
-  lokiCanary:
-    enabled: false
 
 test:
   enabled: false
