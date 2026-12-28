@@ -21,9 +21,12 @@ even though both trees are identical. A future release cannot be a merge commit 
   tag on that commit.
 - Before opening a release PR, verify the trees match: `git diff main develop` must be
   empty.
-- Changes flow one way: `develop` -> `main`. Never merge `main` back into `develop` and
-  do not cherry-pick commits from `main` into `develop`; forward-fix on `develop` and
-  release again.
+- Changes flow one way: `develop` -> `main`. Do not cherry-pick commits from `main`
+  into `develop`; forward-fix on `develop` and release again.
+- After the squash merge and tag, merge `main` back into `develop` with
+  `git merge -s ours main` (content comes entirely from `develop`). This makes the
+  release commit an ancestor of `develop` again so the next `develop` -> `main` PR
+  has no spurious conflicts.
 
 ## Rejected alternatives
 
@@ -36,8 +39,8 @@ even though both trees are identical. A future release cannot be a merge commit 
 
 ## Consequences
 
-- `main` and `develop` intentionally have different histories; compare trees, not
-  commit counts, to detect drift.
+- `main` is an ancestor of `develop` between releases; they differ only by
+  unreleased commits on `develop`. Compare trees at release time (`git diff main develop`).
 - Release PRs must be merged with `--squash`; a regular merge is rejected by the
   ruleset.
 - Emergency fixes to a released version are done by fixing `develop`, cutting a new
