@@ -8,10 +8,6 @@ grafana:
     existingSecret: grafana-admin
     userKey: admin-user
     passwordKey: admin-password
-  ingress:
-    enabled: true
-    hosts:
-      - grafana.platform.lab
   resources:
     requests:
       cpu: 100m
@@ -31,15 +27,9 @@ prometheus:
         cpu: 500m
         memory: 1Gi
 
+# Disabled: no alerting receiver is configured and the 6 Gi WSL2 node needs the RAM.
 alertmanager:
-  alertmanagerSpec:
-    resources:
-      requests:
-        cpu: 50m
-        memory: 64Mi
-      limits:
-        cpu: 100m
-        memory: 128Mi
+  enabled: false
 
 # Disabled: incompatible with the / mount under WSL2 (see docs/adr/0004-node-exporter-disabled-wsl2.md)
 nodeExporter:

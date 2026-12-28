@@ -6,39 +6,52 @@ on:
     - cron: '0 9 * * 1'
   workflow_dispatch:  # manual trigger allowed
 
+permissions:
+  contents: read
+  pull-requests: write
+
 jobs:
   release:
-    name: Merge develop → main
+    name: Open release PR (develop -> main)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Check if develop is ahead of main
         id: check
         run: |
           git fetch origin
           AHEAD=$(git rev-list origin/main..origin/develop --count)
-          echo "ahead=$AHEAD" >> $GITHUB_OUTPUT
+          echo "ahead=$AHEAD" >> "$GITHUB_OUTPUT"
           echo "develop is $AHEAD commits ahead of main"
 
-      - name: Create PR develop → main
+      - name: Create or reuse release PR develop -> main
         if: steps.check.outputs.ahead != '0'
-        uses: peter-evans/create-pull-request@v6
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          base: main
-          branch: develop
-          title: "chore(release): merge develop → main"
-          body: |
-            ## Weekly auto-release
+        env:
+          # Optional fine-grained PAT (pull requests: write, contents: read).
+          # A PR created with GITHUB_TOKEN does not trigger pull_request
+          # workflows, so the required `lint` check would not run.
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          existing=$(gh pr list --base main --head develop --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "Release PR #$existing is already open"
+            exit 0
+          fi
+          gh pr create \
+            --base main \
+            --head develop \
+            --title "chore(release): merge develop into main" \
+            --body "$(cat <<'EOF'
+          ## Weekly auto-release
 
-            This PR is generated automatically every Monday.
+          Generated automatically every Monday when `develop` is ahead of `main`.
 
-            It merges `develop` into `main` when there are changes.
-
-            **Review and merge manually if everything looks good.**
-          labels: release
+          Review and merge manually when ready (`squash` merge keeps `main` linear).
+          See ADR 0005 for the release strategy.
+          EOF
+          )"

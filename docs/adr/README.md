@@ -10,3 +10,4 @@ the new one.
 | [0002](0002-loki-single-binary-no-cache.md) | Loki in SingleBinary, caches disabled | accepted | 2026-07-13 |
 | [0003](0003-kyverno-ignore-differences-crd.md) | Kyverno: ignore CRD diffs in ArgoCD | accepted | 2026-07-13 |
 | [0004](0004-node-exporter-disabled-wsl2.md) | node-exporter disabled under WSL2 | accepted | 2026-07-13 |
+| [0005](0005-release-strategy-squash-to-main.md) | Release strategy: squash merges to `main` | accepted | 2026-12-24 |

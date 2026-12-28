@@ -1,0 +1,26 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: policies
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  # No sync-wave: sync waves are global to the app-of-apps sync and a wave-1
+  # Application waits for every wave-0 Application to be Healthy (which can hang
+  # the whole sync). Ordering against Kyverno CRDs is handled by
+  # SkipDryRunOnMissingResource below.
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Ayspeed/platform-lab.git
+    targetRevision: develop
+    path: policies
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - SkipDryRunOnMissingResource=true

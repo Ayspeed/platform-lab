@@ -13,24 +13,21 @@ spec:
         any:
         - resources:
             kinds: ["Pod"]
-      exclude:
-        any:
-        - resources:
-            namespaces:
-              - kube-system
-              - calico-system
-              - argocd
-              - cert-manager
-              - kyverno
-              - monitoring
-              - falco
-              - trivy-system
-              - ai
       validate:
         message: "CPU and memory resource limits are required."
         pattern:
           spec:
             containers:
+            - resources:
+                limits:
+                  cpu: "?*"
+                  memory: "?*"
+            =(initContainers):
+            - resources:
+                limits:
+                  cpu: "?*"
+                  memory: "?*"
+            =(ephemeralContainers):
             - resources:
                 limits:
                   cpu: "?*"
