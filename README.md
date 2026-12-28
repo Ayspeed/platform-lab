@@ -15,10 +15,11 @@ security, observability and local AI, all described in this repository.
 | Secrets | Sealed Secrets (+ sealed `grafana-admin`) | `kube-system` | `2.22.0` |
 | Admission | Kyverno + 3 policies ([`policies/`](policies), Application `policies`) | `kyverno` | `3.9.2` |
 | Runtime | Falco (`modern_ebpf` driver) — hibernated by default | `falco` | `4.22.0` |
-| Metrics | kube-prometheus-stack (Prometheus, Grafana, Alertmanager) | `monitoring` | `68.5.0` |
+| Metrics | kube-prometheus-stack (Prometheus, Grafana; Alertmanager disabled) | `monitoring` | `68.5.0` |
 | Logs | Loki (SingleBinary) — parked in `apps-disabled/` by default | `monitoring` | `6.55.0` |
-| Vulnerabilities | Trivy Operator | `trivy-system` | `0.38.1` |
+| Vulnerabilities | Trivy Operator — parked in `apps-disabled/` by default | `trivy-system` | `0.38.1` |
 | AI | Ollama (`mistral` model) — hibernated by default | `ai` | `1.96.0` |
+| Demo | `demo-app` (nginx-unprivileged) | `demo` | plain manifests ([`demo/`](demo)) |
 
 Chart versions are **pinned to the exact deployed version**: in GitOps, a floating
 version (`"*"`, `4.*`…) triggers silent upgrades on the next sync. A version bump is
@@ -35,11 +36,12 @@ ArgoCD tracks the **`develop`** branch with automated sync, `prune` and `selfHea
 cluster/argocd/   app-of-apps + one Application per component
 apps/             Helm values
 manifests/        plain manifests deployed by their own Applications (cert-manager PKI)
+demo/             demo application (Deployment, Service, ConfigMap) deployed by the demo Application
 policies/         Kyverno ClusterPolicies, deployed by the policies Application
 secrets/          SealedSecrets (encrypted, safe to commit), deployed by the secrets Application
 tests/kyverno/    Kyverno policy tests (kyverno test)
-scripts/          lab.sh, validate-helm.sh, backup-sealed-secrets.sh
-docs/adr/         architecture decisions
+scripts/          lab.sh, smoke-test.sh, validate-helm.sh, backup-sealed-secrets.sh
+docs/             ADRs, architecture.md, demo.md (client demo runbook)
 ```
 
 ## Getting started
@@ -50,9 +52,13 @@ entry point:
 
 ```bash
 scripts/lab.sh start    # k3s up + wait for node Ready + overview
+scripts/smoke-test.sh   # verify convergence: nodes, apps, pods, rollouts, policies, secret
 scripts/lab.sh status    # nodes / pods / ArgoCD Applications
 scripts/lab.sh stop     # clean shutdown (cluster state persists)
 ```
+
+After `lab.sh start`, wait until `scripts/smoke-test.sh` exits 0 (ArgoCD sync can
+take a couple of minutes on the WSL2 node).
 
 Initial setup:
 
@@ -74,7 +80,16 @@ kubectl -n argocd port-forward svc/argocd-server 8080:443
 # https://localhost:8080
 kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80
 # http://localhost:3000 — password from the grafana-admin secret (see Secrets)
+kubectl -n demo port-forward svc/demo-app 8081:80
+# http://localhost:8081 — demo application
 ```
+
+## Demo and architecture
+
+- [docs/architecture.md](docs/architecture.md): components, GitOps and secrets flows,
+  observability, repository layout.
+- [docs/demo.md](docs/demo.md): 5–10 minute client demo runbook (GitOps change,
+  self-heal, Kyverno Audit PolicyReport, Grafana, secrets).
 
 ## On-demand components
 
@@ -85,6 +100,7 @@ resource-hungry components are hibernated and only woken up through a PR.
 |-----------|---------------|---------|
 | Ollama | `replicaCount: 0` — 0 pod, ~0 RAM, model kept in the PVC (no re-download) | [`apps/ai/values.yaml`](apps/ai/values.yaml): `replicaCount: 1`, then PR |
 | Loki | Application parked in [`cluster/argocd/apps-disabled/`](cluster/argocd/apps-disabled) — no log collector or Grafana datasource configured yet | `git mv cluster/argocd/apps-disabled/loki.yaml cluster/argocd/apps/`, after adding a collector, then PR |
+| Trivy | Application parked in [`cluster/argocd/apps-disabled/`](cluster/argocd/apps-disabled) — scan jobs add churn on the 6 Gi node | `git mv cluster/argocd/apps-disabled/trivy.yaml cluster/argocd/apps/`, then PR |
 | Falco | Application parked in [`cluster/argocd/apps-disabled/`](cluster/argocd/apps-disabled) (outside the app-of-apps path → DaemonSet pruned, eBPF driver unloaded, ~500m idle CPU saved) | `git mv cluster/argocd/apps-disabled/falco.yaml cluster/argocd/apps/`, then PR |
 | ApplicationSet controller (ArgoCD) | `replicas: 0` — no ApplicationSet in use (App of Apps pattern) | not needed as is |
 
@@ -92,11 +108,11 @@ The `cluster/argocd/apps-disabled/` directory is not watched by the app-of-apps:
 GitOps-native "powered off" mode for a stateless component. For a component with a volume
 (Ollama), prefer `replicaCount: 0`, which preserves the data.
 
-Structural optimizations already in place: Trivy scan jobs and operator bounded
-(`trivy.resources` + root `resources`), concurrency 2, dex disabled (no SSO), Kyverno
-background controller disabled, ArgoCD controller capped at 1 Gi. Cluster limits
-remain overcommitted (~133% of node RAM): everything cannot burst at once — an accepted
-choice for a single-node lab.
+Structural optimizations already in place: Trivy is parked, Alertmanager is
+disabled, Kyverno background and cleanup controllers are disabled (admission +
+reports only), dex/applicationset/notifications are disabled in ArgoCD, and the
+ArgoCD controller is capped at 1 Gi. Cluster limits remain overcommitted (~133% of
+node RAM): everything cannot burst at once — an accepted choice for a single-node lab.
 
 ## Secrets
 
@@ -147,14 +163,16 @@ controller (`kubectl -n kube-system rollout restart deployment sealed-secrets-co
 | `require-resource-limits` | medium | Audit |
 
 The three ClusterPolicies are deployed by the [`policies`](cluster/argocd/apps/policies.yaml)
-Application (sync-wave 1, after Kyverno) and cover `containers`, `initContainers` and
-`ephemeralContainers`. They apply cluster-wide with no namespace exclusions.
+Application (no sync-wave; `SkipDryRunOnMissingResource=true` handles the CRD
+dependency) and cover `containers`, `initContainers` and `ephemeralContainers`.
+They apply cluster-wide with no namespace exclusions.
 
 > **Note**: all three policies are in **Audit** mode (report only, no blocking).
 > Violations are only visible in PolicyReports; moving to `Enforce` should come with an
 > alert collector (see roadmap). `features.forceFailurePolicyIgnore` stays `false`:
-> webhooks remain fail-closed and must not be patched to `Ignore` by hand. The Kyverno
-> background controller is disabled because only validation policies are used.
+> webhooks remain fail-closed and must not be patched to `Ignore` by hand. Kyverno
+> background and cleanup controllers are disabled because only validation policies
+> are used.
 
 ## Git workflow
 
@@ -174,7 +192,8 @@ Chosen and documented in [`docs/adr/`](docs/adr/README.md):
 - Kyverno reports an upstream `OutOfSync`, ignored in ArgoCD: [ADR 0003](docs/adr/0003-kyverno-ignore-differences-crd.md).
 - `node-exporter` disabled, incompatible with WSL2: [ADR 0004](docs/adr/0004-node-exporter-disabled-wsl2.md).
 - Release strategy and `main`/`develop` divergence: [ADR 0005](docs/adr/0005-release-strategy-squash-to-main.md).
-- Loki is hibernated until a log collector is deployed; no Ingress controller (use `port-forward`); Falco is disabled by default.
+- Loki, Trivy and Falco are parked by default; Ollama is scaled to 0; Alertmanager is disabled; no Ingress controller (use `port-forward`).
+- The WSL2 node has 6 Gi RAM; start with `lab.sh start` and verify with `scripts/smoke-test.sh`.
 
 ## Roadmap
 
