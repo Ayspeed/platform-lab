@@ -35,4 +35,5 @@ kubeconform -strict -summary -ignore-missing-schemas \
   cluster/argocd/app-of-apps.yaml \
   cluster/argocd/apps/*.yaml \
   manifests/cert-manager/*.yaml \
+  demo/*.yaml \
   policies/*.yaml
