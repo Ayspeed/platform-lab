@@ -81,15 +81,17 @@ Kyverno is in Audit mode: it records violations in PolicyReports without blockin
 
 ```bash
 kubectl -n demo run bad-pod --image=nginx:latest --restart=Never
-sleep 5
-kubectl get policyreports -n demo
-kubectl get policyreports -n demo -o yaml | grep -E 'policy|result|message' | head -20
+sleep 15
+kubectl -n demo get policyreports | grep bad-pod
+kubectl -n demo get events --field-selector involvedObject.name=bad-pod \
+  | grep PolicyViolation
 kubectl -n demo delete pod bad-pod
 ```
 
-Expected: PolicyReport entries for `disallow-latest-tag` and
-`require-resource-limits` on `bad-pod`. Mention that `policies/` is deployed by
-its own ArgoCD Application and tested in CI with `kyverno test`.
+Expected: a PolicyReport for `bad-pod` with 2 pass / 2 fail, and PolicyViolation
+events for `disallow-latest-tag` and `require-resource-limits`. Mention that
+`policies/` is deployed by its own ArgoCD Application and tested in CI with
+`kyverno test`.
 
 ## 4. Grafana and metrics
 

@@ -176,7 +176,7 @@ They apply cluster-wide with no namespace exclusions.
 
 ## Git workflow
 
-- `develop`: integration, tracked by ArgoCD. `main`: tagged releases (`v0.1.0` → `v0.4.0`).
+- `develop`: integration, tracked by ArgoCD. `main`: tagged releases (`v0.1.0` → `v0.5.0`).
 - Branches: `<type>/<name-in-kebab-case>` with `feat`, `fix`, `docs`, `chore`, `hotfix`, `refactor`, `test`.
 - Commits: [Conventional Commits](https://www.conventionalcommits.org/), for example `feat(monitoring): add loki datasource`.
 - `main` and `develop` are protected by rulesets: pull request required and `lint` check (branch name + commit format); linear history on `main`.
